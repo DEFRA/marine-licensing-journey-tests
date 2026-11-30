@@ -540,7 +540,16 @@ Then(
   }
 )
 
-const sortedLinks = (codes) => [...codes].sort().map((code) => [code, LOCATION])
+// The review page lists a document's policies in the app's own order, which is
+// not code order (E-MPA-1 can come before E-CAB-1), so compare them in any order.
+function expectDocumentCard(card, { file, codes }) {
+  expect(card.title).toBe(file)
+  expect(card.type).toBe(FIRST_TYPE)
+  const links = card.policies.map((policy) =>
+    policy.match(/\(([^)]+)\) - (.+)$/)?.slice(1)
+  )
+  expect(links.sort()).toEqual(codes.map((code) => [code, LOCATION]).sort())
+}
 
 async function untickRefersToDocument(documents, code) {
   await documents.openPolicyList()
@@ -634,15 +643,13 @@ Then(
     const { codes, sharedOnly } = this.data.supportingDocuments
     expect(sharedOnly.returnedTo).toBe(MARINE_PLAN_POLICIES_PATH)
     expect(sharedOnly.cards).toHaveLength(2)
-    expectCard(sharedOnly.cards[0], {
+    expectDocumentCard(sharedOnly.cards[0], {
       file: fileName(0),
-      type: FIRST_TYPE,
-      links: sortedLinks([codes.orphaned, codes.kept])
+      codes: [codes.orphaned, codes.kept]
     })
-    expectCard(sharedOnly.cards[1], {
+    expectDocumentCard(sharedOnly.cards[1], {
       file: fileName(1),
-      type: FIRST_TYPE,
-      links: sortedLinks([codes.orphaned])
+      codes: [codes.orphaned]
     })
   }
 )
@@ -680,10 +687,9 @@ Then(
     expect(afterDelete.returnedTo).toBe(MARINE_PLAN_POLICIES_PATH)
     expect(afterDelete.list.task).toEqual({ status: 'Completed', hint: '' })
     expect(afterDelete.cards).toHaveLength(1)
-    expectCard(afterDelete.cards[0], {
+    expectDocumentCard(afterDelete.cards[0], {
       file: fileName(0),
-      type: FIRST_TYPE,
-      links: sortedLinks([codes.kept])
+      codes: [codes.kept]
     })
   }
 )
