@@ -80,6 +80,62 @@ export default class LcmlPublicRegisterPage {
       )
   }
 
+  async changeOnReview(question) {
+    await this.page
+      .locator('main .govuk-summary-list__row', {
+        has: this.page.locator('dt', { hasText: question })
+      })
+      .getByRole('link', { name: /Change/ })
+      .click()
+    await this.page.waitForLoadState('load')
+  }
+
+  async back() {
+    await this.page.locator('.govuk-back-link').click()
+    await this.page.waitForLoadState('load')
+  }
+
+  // What a withholding page shows: its path, the selected radios and the
+  // reason text, and whether it offers a Cancel link.
+  formState() {
+    return this.page.evaluate(() => ({
+      path: document.location.pathname,
+      selected: [...document.querySelectorAll('main input:checked')].map(
+        (input) => `${input.name}=${input.value}`
+      ),
+      reason: document.querySelector('#reason')?.value ?? null,
+      cancelLinks: [...document.querySelectorAll('main a')].filter(
+        (link) => link.innerText.trim() === 'Cancel'
+      ).length
+    }))
+  }
+
+  // The public register card on Check your answers and View details.
+  cardState() {
+    return this.page.locator('#public-register-card').evaluate((card) => ({
+      rows: [...card.querySelectorAll('.govuk-summary-list__row')].map(
+        (row) => ({
+          question: row.querySelector('dt').innerText.trim(),
+          answer: row
+            .querySelector('.govuk-summary-list__value')
+            .innerText.trim(),
+          noBorder: row.classList.contains('govuk-summary-list__row--no-border')
+        })
+      ),
+      changeLinks: [...card.querySelectorAll('a')].filter((link) =>
+        /Change/.test(link.innerText)
+      ).length
+    }))
+  }
+
+  async openCardChange() {
+    await this.page
+      .locator('#public-register-card')
+      .getByRole('link', { name: /Change/ })
+      .click()
+    await this.page.waitForLoadState('load')
+  }
+
   isOnCheckAnswersPage() {
     return new URL(this.page.url()).pathname === CHECK_ANSWERS_PATH
   }
