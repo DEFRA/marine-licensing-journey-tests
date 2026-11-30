@@ -488,3 +488,151 @@ Then(
     expect(taskOpens).toBe(SUPPORTING_DOCUMENT_UPLOAD_PATH)
   }
 )
+
+const sortedLinks = (codes) => [...codes].sort().map((code) => [code, LOCATION])
+
+async function untickRefersToDocument(documents, code) {
+  await documents.openPolicyList()
+  await documents.openPolicy(code)
+  await documents.saveConsideration(CONSIDERATION, false)
+  return pathOf(documents.page)
+}
+
+async function reviewCardsFromTask(documents) {
+  await documents.openSupportingDocumentsTask()
+  return documents.reviewCards()
+}
+
+When(
+  'four policy considerations refer to a document, the user links one document to the second, third and fourth policies and another to the third only, then unticks the checkbox on the first three policies, cancelling the confirmation once',
+  { timeout: 500_000 },
+  async function () {
+    const documents = new LcmlSupportingDocumentsPage(this.page)
+    const codes = await policyCodesFromList(documents)
+    expect(codes.length).toBeGreaterThanOrEqual(4)
+    const [none, shared, orphaned, kept] = codes
+    for (const code of [none, shared, orphaned, kept]) {
+      await documents.openPolicyList()
+      await documents.openPolicy(code)
+      await documents.saveConsideration(CONSIDERATION, true)
+    }
+    await documents.openPolicyList()
+    await uploadAndLink(documents, DOCUMENTS[0], [shared, orphaned, kept])
+    await uploadAndLink(documents, DOCUMENTS[1], [orphaned])
+    const listBefore = await policyListState(documents)
+
+    const noDocuments = {
+      returnedTo: await untickRefersToDocument(documents, none),
+      list: await policyListState(documents)
+    }
+
+    const sharedOnly = {
+      returnedTo: await untickRefersToDocument(documents, shared),
+      cards: await reviewCardsFromTask(documents)
+    }
+
+    await documents.openPolicyList()
+    await documents.openPolicy(orphaned)
+    const policyTitle = (await documents.heading.innerText()).trim()
+    await documents.saveConsideration(CONSIDERATION, false)
+    const confirmation = await documents.unlinkPage()
+    await documents.cancel()
+    const afterCancel = {
+      path: pathOf(this.page),
+      ticked: await documents.refersToDocument.isChecked()
+    }
+
+    await documents.saveConsideration(CONSIDERATION, false)
+    await documents.continueAndDelete()
+    const afterDelete = {
+      returnedTo: pathOf(this.page),
+      list: await policyListState(documents),
+      cards: await reviewCardsFromTask(documents)
+    }
+
+    this.data.supportingDocuments = {
+      codes: { none, shared, orphaned, kept },
+      listBefore,
+      noDocuments,
+      sharedOnly,
+      policyTitle,
+      confirmation,
+      afterCancel,
+      afterDelete
+    }
+  }
+)
+
+Then(
+  'unticking the first policy, which had no documents, returned to the policy list and the {string} task became {string}',
+  function (task, status) {
+    const { codes, listBefore, noDocuments } = this.data.supportingDocuments
+    expect(task).toBe(SUPPORTING_DOCUMENTS_TASK)
+    expect(listBefore.task).toEqual({
+      status: 'In progress',
+      hint: stillNeededFor([codes.none])
+    })
+    expect(noDocuments.returnedTo).toBe(MARINE_PLAN_POLICIES_PATH)
+    expect(noDocuments.list.task).toEqual({ status, hint: '' })
+  }
+)
+
+Then(
+  'unticking the second policy, whose document supports other policies too, returned to the policy list without a confirmation page and removed only its link',
+  function () {
+    const { codes, sharedOnly } = this.data.supportingDocuments
+    expect(sharedOnly.returnedTo).toBe(MARINE_PLAN_POLICIES_PATH)
+    expect(sharedOnly.cards).toHaveLength(2)
+    expectCard(sharedOnly.cards[0], {
+      file: fileName(0),
+      type: FIRST_TYPE,
+      links: sortedLinks([codes.orphaned, codes.kept])
+    })
+    expectCard(sharedOnly.cards[1], {
+      file: fileName(1),
+      type: FIRST_TYPE,
+      links: sortedLinks([codes.orphaned])
+    })
+  }
+)
+
+Then(
+  'unticking the third policy showed the {string} page naming the policy and listing only the document no other policy uses',
+  function (heading) {
+    const { codes, policyTitle, confirmation } = this.data.supportingDocuments
+    expect(policyTitle).toContain(`(${codes.orphaned})`)
+    expect(confirmation).toEqual({
+      path: `/marine-licence/marine-plan-policy/delete-supporting-documents/${codes.orphaned}`,
+      heading,
+      body: `Documents that only support ${policyTitle} will be deleted.`,
+      fileNames: [fileName(1)]
+    })
+  }
+)
+
+Then(
+  "Cancel on that page returned to the third policy's response page with the checkbox still ticked",
+  function () {
+    const { codes, afterCancel } = this.data.supportingDocuments
+    expect(afterCancel).toEqual({
+      path: `/marine-licence/marine-plan-policy/${codes.orphaned}`,
+      ticked: true
+    })
+  }
+)
+
+Then(
+  "{string} returned to the policy list, deleted that document and removed the third policy's link, leaving the shared document supporting only the fourth policy",
+  function (button) {
+    const { codes, afterDelete } = this.data.supportingDocuments
+    expect(button).toBe('Continue and delete')
+    expect(afterDelete.returnedTo).toBe(MARINE_PLAN_POLICIES_PATH)
+    expect(afterDelete.list.task).toEqual({ status: 'Completed', hint: '' })
+    expect(afterDelete.cards).toHaveLength(1)
+    expectCard(afterDelete.cards[0], {
+      file: fileName(0),
+      type: FIRST_TYPE,
+      links: sortedLinks([codes.kept])
+    })
+  }
+)

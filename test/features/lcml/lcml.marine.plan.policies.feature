@@ -80,6 +80,16 @@ Feature: LCML: Marine plan policies
     Then the "Upload supporting documents" task is still "Not yet started"
     And selecting the task opens the "Upload a supporting document" page, not the "Supporting documents" page
 
+  @issue=ML-1684
+  Scenario: Unticking the supporting document checkbox removes the policy's document links, and deletes documents no other policy uses once confirmed
+    Given an organisation user has completed the site details for a marine licence application
+    When four policy considerations refer to a document, the user links one document to the second, third and fourth policies and another to the third only, then unticks the checkbox on the first three policies, cancelling the confirmation once
+    Then unticking the first policy, which had no documents, returned to the policy list and the "Upload supporting documents" task became "Completed"
+    And unticking the second policy, whose document supports other policies too, returned to the policy list without a confirmation page and removed only its link
+    And unticking the third policy showed the "Your consideration no longer refers to a document" page naming the policy and listing only the document no other policy uses
+    And Cancel on that page returned to the third policy's response page with the checkbox still ticked
+    And "Continue and delete" returned to the policy list, deleted that document and removed the third policy's link, leaving the shared document supporting only the fourth policy
+
   @issue=ML-1249
   Scenario: Saving a valid policy consideration marks the policy Completed and updates the count
     Given an organisation user has completed the site details for a marine licence application
