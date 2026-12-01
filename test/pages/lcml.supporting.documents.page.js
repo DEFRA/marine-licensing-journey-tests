@@ -163,6 +163,22 @@ export default class LcmlSupportingDocumentsPage {
     await this.page.waitForLoadState('load')
   }
 
+  async unlinkPage() {
+    return {
+      path: new URL(this.page.url()).pathname,
+      heading: (await this.heading.innerText()).trim(),
+      body: (await this.page.locator('main p.govuk-body').innerText()).trim(),
+      fileNames: (
+        await this.page.locator('main .govuk-inset-text li').allInnerTexts()
+      ).map((text) => text.trim())
+    }
+  }
+
+  async continueAndDelete() {
+    await this.page.getByRole('button', { name: 'Continue and delete' }).click()
+    await this.page.waitForLoadState('load')
+  }
+
   async cancel() {
     await this.page.getByRole('link', { name: 'Cancel', exact: true }).click()
     await this.page.waitForLoadState('load')
