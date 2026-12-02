@@ -1,10 +1,16 @@
-import { When, Then } from '@cucumber/cucumber'
+import { Given, When, Then } from '@cucumber/cucumber'
 import { expect } from '@playwright/test'
 import LcmlSupportingDocumentsPage, {
   MARINE_PLAN_POLICIES_PATH,
   SUPPORTING_DOCUMENTS_REVIEW_PATH,
   SUPPORTING_DOCUMENTS_TASK
 } from '../pages/lcml.supporting.documents.page.js'
+import {
+  completeManualCircleApp,
+  ensureReadyForReviewAndSend,
+  openPublicViewDetailsAsExternalUser,
+  openViewDetailsFromDashboard
+} from '../support/lcml-helpers.js'
 
 const CONSIDERATION =
   'We have considered this policy in full; the attached report sets out the survey results behind it.'
@@ -691,5 +697,248 @@ Then(
       file: fileName(0),
       codes: [codes.kept]
     })
+  }
+)
+
+const CHECK_YOUR_ANSWERS_PATH = '/marine-licence/check-your-answers'
+const DOCUMENT_CARD_PREFIX = 'Supporting document - '
+
+async function supportingDocumentsShown(documents) {
+  return {
+    path: pathOf(documents.page),
+    onPolicies: await documents.policySupportingDocuments(),
+    cards: await documents.documentCards(),
+    cardIds: await documents.cardIds()
+  }
+}
+
+async function finishPolicies(documents) {
+  const page = documents.page
+  await documents.openPolicyList()
+  await page
+    .locator(
+      'main button:has-text("Continue"), main a.govuk-button:has-text("Continue")'
+    )
+    .first()
+    .click()
+  await page.waitForURL(/marine-licence\/task-list/, { timeout: 30_000 })
+  await ensureReadyForReviewAndSend(page)
+}
+
+async function finishPoliciesAndCheckAnswers(documents) {
+  const page = documents.page
+  await finishPolicies(documents)
+  await page.locator('#review-and-send').click()
+  await page.waitForURL(/marine-licence\/check-your-answers/, {
+    timeout: 30_000
+  })
+  await page.waitForLoadState('load')
+}
+
+async function sendFromCheckYourAnswers(page) {
+  await page.locator('main button:has-text("Continue")').click()
+  await page.waitForLoadState('load')
+  await page.locator('button:has-text("Confirm and send information")').click()
+  await page.waitForLoadState('load')
+  await expect(page.locator('.govuk-panel__title')).toBeVisible({
+    timeout: 30_000
+  })
+}
+
+When(
+  'the user completes every policy consideration, links one document to the first two policies and another to the second only, checks the supporting documents on Check your answers and sends the application',
+  { timeout: 500_000 },
+  async function () {
+    const documents = new LcmlSupportingDocumentsPage(this.page)
+    const codes = await policyCodesFromList(documents)
+    expect(codes.length).toBeGreaterThan(2)
+    const [shared, both] = codes
+    for (const code of codes) {
+      await documents.openPolicyList()
+      await documents.openPolicy(code)
+      await documents.saveConsideration(
+        CONSIDERATION,
+        [shared, both].includes(code)
+      )
+    }
+    await documents.openPolicyList()
+    await uploadAndLink(documents, DOCUMENTS[0], [shared, both])
+    await uploadAndLink(documents, DOCUMENTS[1], [both], CHANGED_LOCATION)
+
+    await finishPoliciesAndCheckAnswers(documents)
+    const checkYourAnswers = await supportingDocumentsShown(documents)
+    await documents.page
+      .locator('#document-card-1 .govuk-summary-card__actions')
+      .getByRole('link', { name: /Change/ })
+      .click()
+    await documents.page.waitForLoadState('load')
+    const changeOpened = {
+      path: pathOf(this.page),
+      cards: await documents.reviewCards()
+    }
+    await documents.continueFromReview()
+    const afterContinue = pathOf(this.page)
+
+    await sendFromCheckYourAnswers(this.page)
+    await openViewDetailsFromDashboard(this)
+    const viewDetails = await supportingDocumentsShown(documents)
+    await openPublicViewDetailsAsExternalUser(this)
+    const publicViewDetails = await supportingDocumentsShown(documents)
+
+    this.data.supportingDocuments = {
+      codes: { shared, both, others: codes.slice(2) },
+      checkYourAnswers,
+      changeOpened,
+      afterContinue,
+      viewDetails,
+      publicViewDetails
+    }
+  }
+)
+
+function expectPolicyDocuments(onPolicies, { shared, both, others }) {
+  const listed = (code) => [...(onPolicies[code] ?? [])].sort()
+  expect(listed(shared)).toEqual([`${fileName(0)} - ${LOCATION}`])
+  expect(listed(both)).toEqual(
+    [
+      `${fileName(0)} - ${LOCATION}`,
+      `${fileName(1)} - ${CHANGED_LOCATION}`
+    ].sort()
+  )
+  for (const code of others) {
+    expect(onPolicies[code], `${code} lists no supporting documents`).toBeNull()
+  }
+}
+
+function expectDocumentCards(cards, { shared, both }) {
+  expect(cards).toHaveLength(2)
+  const linked = (card) =>
+    card.policies.map((policy) => policy.match(/\(([^)]+)\) - (.+)$/)?.slice(1))
+  expect(cards.map(({ title, type }) => ({ title, type }))).toEqual([
+    { title: `${DOCUMENT_CARD_PREFIX}${fileName(0)}`, type: FIRST_TYPE },
+    { title: `${DOCUMENT_CARD_PREFIX}${fileName(1)}`, type: FIRST_TYPE }
+  ])
+  expect(linked(cards[0]).sort()).toEqual(
+    [
+      [shared, LOCATION],
+      [both, LOCATION]
+    ].sort()
+  )
+  expect(linked(cards[1])).toEqual([[both, CHANGED_LOCATION]])
+}
+
+// The document cards come straight after the last marine plan policies card.
+function expectCardsAfterPolicies(cardIds) {
+  const lastPolicyCard = cardIds.findLastIndex((id) =>
+    id.startsWith('marine-plan-policies-card')
+  )
+  expect(lastPolicyCard).toBeGreaterThanOrEqual(0)
+  expect(cardIds.slice(lastPolicyCard + 1, lastPolicyCard + 3)).toEqual([
+    'document-card-1',
+    'document-card-2'
+  ])
+}
+
+Then(
+  'each marine plan policy on Check your answers lists the supporting documents linked to it and where the information is, and a policy with no documents lists none',
+  function () {
+    const { codes, checkYourAnswers } = this.data.supportingDocuments
+    expect(checkYourAnswers.path).toBe(CHECK_YOUR_ANSWERS_PATH)
+    expectPolicyDocuments(checkYourAnswers.onPolicies, codes)
+  }
+)
+
+Then(
+  'Check your answers shows a {string} card for each document after the marine plan policies cards, with its type and policies and one Change link',
+  function (prefix) {
+    const { codes, checkYourAnswers } = this.data.supportingDocuments
+    expect(prefix).toBe(DOCUMENT_CARD_PREFIX.trim())
+    expectDocumentCards(checkYourAnswers.cards, codes)
+    expectCardsAfterPolicies(checkYourAnswers.cardIds)
+    for (const card of checkYourAnswers.cards) {
+      expect(card.links).toEqual([
+        {
+          text: expect.stringMatching(/^Change/),
+          href: SUPPORTING_DOCUMENTS_REVIEW_PATH,
+          onCard: true
+        }
+      ])
+    }
+  }
+)
+
+Then(
+  'that Change link opens the {string} page with both documents, and Continue returns to Check your answers',
+  function (heading) {
+    const { changeOpened, afterContinue } = this.data.supportingDocuments
+    expect(heading).toBe(SECTION)
+    expect(changeOpened.path).toBe(SUPPORTING_DOCUMENTS_REVIEW_PATH)
+    expect(changeOpened.cards.map((card) => card.title)).toEqual([
+      fileName(0),
+      fileName(1)
+    ])
+    expect(afterContinue).toBe(CHECK_YOUR_ANSWERS_PATH)
+  }
+)
+
+Then(
+  'View details shows the same supporting documents on the policies and in the document cards, with no Change links',
+  function () {
+    const { codes, viewDetails } = this.data.supportingDocuments
+    expect(viewDetails.path).toMatch(/^\/marine-licence\/view-details\//)
+    expectPolicyDocuments(viewDetails.onPolicies, codes)
+    expectDocumentCards(viewDetails.cards, codes)
+    expectCardsAfterPolicies(viewDetails.cardIds)
+    expect(viewDetails.cards.flatMap((card) => card.links)).toEqual([])
+  }
+)
+
+Then('the public View details page shows no supporting documents', function () {
+  const { publicViewDetails } = this.data.supportingDocuments
+  expect(publicViewDetails.path).toMatch(
+    /^\/marine-licence\/view-public-details\//
+  )
+  expect(Object.keys(publicViewDetails.onPolicies).length).toBeGreaterThan(0)
+  expect(Object.values(publicViewDetails.onPolicies).filter(Boolean)).toEqual(
+    []
+  )
+  expect(publicViewDetails.cards).toEqual([])
+})
+
+Given(
+  'an organisation user has completed a marine licence ready to review, with a supporting document linked to the first policy',
+  { timeout: 400_000 },
+  async function () {
+    await completeManualCircleApp(this)
+    await this.page.waitForURL(/marine-licence\/task-list/, {
+      timeout: 60_000
+    })
+    const documents = new LcmlSupportingDocumentsPage(this.page)
+    const codes = await policyCodesFromList(documents)
+    const [first] = codes
+    for (const code of codes) {
+      await documents.openPolicyList()
+      await documents.openPolicy(code)
+      await documents.saveConsideration(CONSIDERATION, code === first)
+    }
+    await documents.openPolicyList()
+    await uploadAndLink(documents, DOCUMENTS[0], [first])
+    await finishPolicies(documents)
+    this.data.supportingDocuments = { first }
+  }
+)
+
+Then(
+  'the first policy, which the re-query kept, still refers to the supporting document and is still linked to it',
+  async function () {
+    const { first } = this.data.supportingDocuments
+    const documents = new LcmlSupportingDocumentsPage(this.page)
+    const list = await policyListState(documents)
+    expect(list.task).toEqual({ status: 'Completed', hint: '' })
+    await documents.openPolicy(first)
+    expect(await documents.refersToDocument.isChecked()).toBe(true)
+    expect(await documents.documentsLinkedToPolicy()).toEqual([
+      `${fileName(0)} - ${LOCATION}`
+    ])
   }
 )
