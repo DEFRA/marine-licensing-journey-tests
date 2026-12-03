@@ -109,7 +109,7 @@ When(
 )
 
 When('the caseworker selects the preview with redactions', async function () {
-  const preview = this.redaction.previewButton()
+  const preview = this.redaction.previewLink()
   await expect(preview).toBeVisible({ timeout: 30_000 })
   const newTab = this.page.context().waitForEvent('page')
   await preview.click()

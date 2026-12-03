@@ -100,16 +100,11 @@ export default class LcmlRedactionPage {
     )
   }
 
-  previewButton() {
-    return this.page
-      .locator('#redaction-preview')
-      .getByRole('button', { name: 'Preview with redactions' })
-      .or(
-        this.page
-          .locator('#redaction-preview')
-          .getByRole('link', { name: 'Preview with redactions' })
-      )
-      .first()
+  // The "This application has been redacted" inset links to the preview.
+  previewLink() {
+    return this.page.locator('#redaction-preview').getByRole('link', {
+      name: 'preview how it will appear on the public register'
+    })
   }
 
   async withhold(control, undoName) {
