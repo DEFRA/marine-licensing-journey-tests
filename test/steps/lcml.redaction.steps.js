@@ -108,19 +108,71 @@ When(
   }
 )
 
-When('the caseworker selects the preview with redactions', async function () {
-  const preview = this.redaction.previewLink()
+async function openPreviewFromLink(world) {
+  const preview = world.redaction.previewLink()
   await expect(preview).toBeVisible({ timeout: 30_000 })
-  const newTab = this.page.context().waitForEvent('page')
+  const newTab = world.page.context().waitForEvent('page')
   await preview.click()
   const previewPage = await newTab
   await previewPage.waitForURL(/\/marine-licence\/redaction\/[^/]+\/preview$/, {
     timeout: 30_000
   })
   await previewPage.waitForLoadState('load')
-  this.preview = new LcmlRedactionPreviewPage(previewPage)
-  await expect(this.preview.heading).toBeVisible({ timeout: 30_000 })
+  world.preview = new LcmlRedactionPreviewPage(previewPage)
+  await expect(world.preview.heading).toBeVisible({ timeout: 30_000 })
+}
+
+When('the caseworker selects the preview with redactions', async function () {
+  await openPreviewFromLink(this)
 })
+
+Then(
+  'the "This application has been redacted" inset is shown above the redaction instructions, in place of the "Preview with redactions" button',
+  async function () {
+    await expect(this.redaction.redactedInset()).toBeVisible({
+      timeout: 30_000
+    })
+    expect((await this.redaction.redactedInsetText()).heading).toBe(
+      'This application has been redacted'
+    )
+    expect(await this.redaction.redactedInsetIsAboveInstructions()).toBe(true)
+    await expect(
+      this.page.getByRole('button', { name: 'Preview with redactions' })
+    ).toHaveCount(0)
+    await expect(
+      this.page.getByRole('link', { name: 'Preview with redactions' })
+    ).toHaveCount(0)
+  }
+)
+
+Then(
+  'the inset says the caseworker can preview the application and that saving more changes replaces the saved version',
+  async function () {
+    expect((await this.redaction.redactedInsetText()).paragraphs).toEqual([
+      'You can preview how it will appear on the public register (opens in new tab).',
+      'If you make more changes and save them, they will replace the version you have saved.'
+    ])
+  }
+)
+
+Then(
+  'the inset link opens the redaction preview in a new tab',
+  async function () {
+    const link = this.redaction.previewLink()
+    await expect(link).toHaveAttribute(
+      'href',
+      new RegExp(
+        `${redactionPreviewPath(this.data.applicationReference).replaceAll('/', '\\/')}$`
+      )
+    )
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', /noopener/)
+    await openPreviewFromLink(this)
+    expect(new URL(this.preview.page.url()).pathname).toBe(
+      redactionPreviewPath(this.data.applicationReference)
+    )
+  }
+)
 
 Then(
   '{string} shows the redaction marker in white on black',

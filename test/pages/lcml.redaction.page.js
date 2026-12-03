@@ -107,6 +107,38 @@ export default class LcmlRedactionPage {
     })
   }
 
+  redactedInset() {
+    return this.page.locator('#redaction-preview .govuk-inset-text')
+  }
+
+  async redactedInsetText() {
+    const inset = this.redactedInset()
+    return {
+      heading: (await inset.getByRole('heading', { level: 2 }).innerText())
+        .replace(/\s+/g, ' ')
+        .trim(),
+      paragraphs: (await inset.locator('p').allInnerTexts()).map((text) =>
+        text.replace(/\s+/g, ' ').trim()
+      )
+    }
+  }
+
+  // Whether the inset sits above the "Check each answer and redact" instructions.
+  redactedInsetIsAboveInstructions() {
+    return this.page.evaluate(() => {
+      const inset = document.querySelector('#redaction-preview')
+      const instructions = [...document.querySelectorAll('main p')].find((p) =>
+        p.innerText.startsWith('Check each answer and redact')
+      )
+      return Boolean(
+        inset &&
+        instructions &&
+        inset.compareDocumentPosition(instructions) &
+          window.Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    })
+  }
+
   async withhold(control, undoName) {
     await control.click()
     await this.page.waitForLoadState('load').catch(() => {})

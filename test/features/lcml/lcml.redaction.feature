@@ -14,6 +14,15 @@ Feature: LCML: Redacting an application for the public register
     And the applicant still sees their own text for "Application name"
     And the preview shows the application name only as the redaction marker in white on black
 
+  @real-defra-id @issue=ML-1513
+  Scenario: Once something is redacted, an inset at the top of the redaction page links to the preview
+    Given a submitted marine licence and a signed in caseworker
+    When the caseworker opens the application for redaction
+    And the caseworker redacts "Application name"
+    Then the "This application has been redacted" inset is shown above the redaction instructions, in place of the "Preview with redactions" button
+    And the inset says the caseworker can preview the application and that saving more changes replaces the saved version
+    And the inset link opens the redaction preview in a new tab
+
   @real-defra-id @issue=ML-1507 @issue=ML-1513
   Scenario: Replacing a document uploads a new version and keeps the original
     Given a submitted marine licence and a signed in caseworker
