@@ -108,19 +108,53 @@ When(
   }
 )
 
-When('the caseworker selects the preview with redactions', async function () {
-  const preview = this.redaction.previewButton()
+async function openPreviewFromLink(world) {
+  const preview = world.redaction.previewLink()
   await expect(preview).toBeVisible({ timeout: 30_000 })
-  const newTab = this.page.context().waitForEvent('page')
+  const newTab = world.page.context().waitForEvent('page')
   await preview.click()
   const previewPage = await newTab
   await previewPage.waitForURL(/\/marine-licence\/redaction\/[^/]+\/preview$/, {
     timeout: 30_000
   })
   await previewPage.waitForLoadState('load')
-  this.preview = new LcmlRedactionPreviewPage(previewPage)
-  await expect(this.preview.heading).toBeVisible({ timeout: 30_000 })
+  world.preview = new LcmlRedactionPreviewPage(previewPage)
+  await expect(world.preview.heading).toBeVisible({ timeout: 30_000 })
+}
+
+When('the caseworker selects the preview with redactions', async function () {
+  await openPreviewFromLink(this)
 })
+
+// The inset replaced the "Preview with redactions" button at the foot of the
+// page, and sits above the redaction instructions.
+async function expectRedactedInset(world) {
+  await expect(world.redaction.redactedInset()).toBeVisible({
+    timeout: 30_000
+  })
+  expect(await world.redaction.redactedInsetText()).toEqual({
+    heading: 'This application has been redacted',
+    paragraphs: [
+      'You can preview how it will appear on the public register (opens in new tab).',
+      'If you make more changes and save them, they will replace the version you have saved.'
+    ]
+  })
+  expect(await world.redaction.redactedInsetIsAboveInstructions()).toBe(true)
+  await expect(
+    world.page.getByRole('button', { name: 'Preview with redactions' })
+  ).toHaveCount(0)
+  await expect(
+    world.page.getByRole('link', { name: 'Preview with redactions' })
+  ).toHaveCount(0)
+
+  const link = world.redaction.previewLink()
+  const previewPath = redactionPreviewPath(world.data.applicationReference)
+  expect(
+    new URL(await link.getAttribute('href'), getConfig().baseURL).pathname
+  ).toBe(previewPath)
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', /noopener/)
+}
 
 Then(
   '{string} shows the redaction marker in white on black',
@@ -130,9 +164,10 @@ Then(
 )
 
 Then(
-  'the preview shows the application name only as the redaction marker in white on black',
+  'the "This application has been redacted" inset links to the preview, which shows the application name only as the redaction marker in white on black',
   async function () {
-    await openPreview(this)
+    await expectRedactedInset(this)
+    await openPreviewFromLink(this)
     await expectWhiteOnBlack(
       this.preview.heading.locator('.app-redaction-label')
     )
