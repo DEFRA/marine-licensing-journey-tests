@@ -108,6 +108,71 @@ export default class LcmlSupportingDocumentsPage {
     )
   }
 
+  // The supporting document cards on Check your answers and View details, with
+  // every link each card offers.
+  documentCards() {
+    return this.page
+      .locator('main .govuk-summary-card[id^="document-card-"]')
+      .evaluateAll((cards) =>
+        cards.map((card) => {
+          const value = (key) =>
+            [...card.querySelectorAll('.govuk-summary-list__row')]
+              .find((r) => r.querySelector('dt').innerText.trim() === key)
+              .querySelector('.govuk-summary-list__value')
+          return {
+            title: card
+              .querySelector('.govuk-summary-card__title')
+              .innerText.trim(),
+            type: value('Type').innerText.trim(),
+            policies: [...value('Policies').querySelectorAll('li')].map((li) =>
+              li.innerText.trim()
+            ),
+            links: [...card.querySelectorAll('a')].map((link) => ({
+              text: link.innerText.trim(),
+              href: link.getAttribute('href'),
+              onCard: Boolean(link.closest('.govuk-summary-card__actions'))
+            }))
+          }
+        })
+      )
+  }
+
+  // The supporting documents each marine plan policy lists on Check your
+  // answers and View details, keyed by policy code.
+  policySupportingDocuments() {
+    return this.page
+      .locator(
+        'main [id^="marine-plan-policies-card"] .govuk-summary-list__row'
+      )
+      .evaluateAll((rows) =>
+        Object.fromEntries(
+          rows.map((row) => {
+            const name = row.querySelector('dt').innerText.trim()
+            const code = name.match(/\(([^)]+)\)$/)?.[1] ?? name
+            const heading = [...row.querySelectorAll('p')].find(
+              (p) => p.innerText.trim() === 'Supporting documents'
+            )
+            const list = heading?.nextElementSibling
+            return [
+              code,
+              list
+                ? [...list.querySelectorAll('li')].map((li) =>
+                    li.innerText.trim()
+                  )
+                : null
+            ]
+          })
+        )
+      )
+  }
+
+  // The ids of the summary cards on the page, in page order.
+  cardIds() {
+    return this.page
+      .locator('main .govuk-summary-card')
+      .evaluateAll((cards) => cards.map((card) => card.id))
+  }
+
   async insetText(hasText) {
     const inset = this.page.locator('main .govuk-inset-text', { hasText })
     return (await inset.count()) ? inset : null

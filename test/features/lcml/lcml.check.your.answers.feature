@@ -14,6 +14,16 @@ Feature: LCML: Check your answers marine plan policies
     And the invoicing details card shows the invoicing details entered
     And the invoicing details card has a Change link to the check invoicing details page
 
+  @issue=ML-1703
+  Scenario: Check your answers and View details show the supporting documents against their policies and in a card per document
+    Given an organisation user has completed the site details for a marine licence application
+    When the user completes every policy consideration, links one document to the first two policies and another to the second only, checks the supporting documents on Check your answers and sends the application
+    Then each marine plan policy on Check your answers lists the supporting documents linked to it and where the information is, and a policy with no documents lists none
+    And Check your answers shows a "Supporting document -" card for each document after the marine plan policies cards, with its type and policies and one Change link
+    And that Change link opens the "Supporting documents" page with both documents, and Continue returns to Check your answers
+    And View details shows the same supporting documents on the policies and in the document cards, with no Change links
+    And the public View details page shows no supporting documents
+
   @issue=ML-1377
   Scenario: Changing a marine plan policy from check your answers opens the pre-populated consideration page
     Given an organisation user is on the check your answers page with completed marine plan policies

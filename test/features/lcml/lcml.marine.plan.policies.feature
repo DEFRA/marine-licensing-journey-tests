@@ -182,14 +182,15 @@ Feature: LCML: Marine plan policies
     When the user opens the review site details page from the task list
     Then neither finished-site-details radio is selected
 
-  @issue=ML-1261 @issue=ML-1287
-  Scenario: Previously entered policy answers are retained after answering No then re-confirming
-    Given an organisation user has completed a marine licence ready to review
+  @issue=ML-1261 @issue=ML-1287 @issue=ML-1681
+  Scenario: Previously entered policy answers and supporting documents are retained after answering No then re-confirming
+    Given an organisation user has completed a marine licence ready to review, with a supporting document linked to the first policy
     And the user opens the review site details page from the task list
     And the user answers "No" and continues from the review page
     And the user opens the review site details page from the task list
     When the user answers "Yes" and continues from the review page
     Then the "Marine plan policy considerations" task is "Completed" and shows all of the policies completed
+    And the first policy, which the re-query kept, still refers to the supporting document and is still linked to it
 
   @real-defra-id @issue=ML-1367
   Scenario: Policy considerations are retained when a shapefile site change re-queries overlapping policies
