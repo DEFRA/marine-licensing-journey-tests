@@ -100,16 +100,43 @@ export default class LcmlRedactionPage {
     )
   }
 
-  previewButton() {
-    return this.page
-      .locator('#redaction-preview')
-      .getByRole('button', { name: 'Preview with redactions' })
-      .or(
-        this.page
-          .locator('#redaction-preview')
-          .getByRole('link', { name: 'Preview with redactions' })
+  // The "This application has been redacted" inset links to the preview.
+  previewLink() {
+    return this.page.locator('#redaction-preview').getByRole('link', {
+      name: 'preview how it will appear on the public register'
+    })
+  }
+
+  redactedInset() {
+    return this.page.locator('#redaction-preview .govuk-inset-text')
+  }
+
+  async redactedInsetText() {
+    const inset = this.redactedInset()
+    return {
+      heading: (await inset.getByRole('heading', { level: 2 }).innerText())
+        .replace(/\s+/g, ' ')
+        .trim(),
+      paragraphs: (await inset.locator('p').allInnerTexts()).map((text) =>
+        text.replace(/\s+/g, ' ').trim()
       )
-      .first()
+    }
+  }
+
+  // Whether the inset sits above the "Check each answer and redact" instructions.
+  redactedInsetIsAboveInstructions() {
+    return this.page.evaluate(() => {
+      const inset = document.querySelector('#redaction-preview')
+      const instructions = [...document.querySelectorAll('main p')].find((p) =>
+        p.innerText.startsWith('Check each answer and redact')
+      )
+      return Boolean(
+        inset &&
+        instructions &&
+        inset.compareDocumentPosition(instructions) &
+          window.Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    })
   }
 
   async withhold(control, undoName) {

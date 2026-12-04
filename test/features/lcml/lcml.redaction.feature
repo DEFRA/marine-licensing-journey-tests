@@ -12,7 +12,7 @@ Feature: LCML: Redacting an application for the public register
     Then "Application name" shows the redaction marker in white on black
     And only the change and remove options are offered for "Application name"
     And the applicant still sees their own text for "Application name"
-    And the preview shows the application name only as the redaction marker in white on black
+    And the "This application has been redacted" inset links to the preview, which shows the application name only as the redaction marker in white on black
 
   @real-defra-id @issue=ML-1507 @issue=ML-1513
   Scenario: Replacing a document uploads a new version and keeps the original
