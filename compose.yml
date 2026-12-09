@@ -166,7 +166,9 @@ services:
       retries: 30
 
   cdp-uploader:
-    image: defradigital/cdp-uploader:${CDP_UPLOADER_VERSION:-latest}
+    # Pinned: 1.33.0 moved upload sessions from Redis to DynamoDB, which this
+    # stack does not provide. Set CDP_UPLOADER_VERSION to try a newer version.
+    image: defradigital/cdp-uploader:${CDP_UPLOADER_VERSION:-1.32.0}
     ports:
       - '7337:7337'
     restart: unless-stopped
