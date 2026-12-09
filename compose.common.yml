@@ -178,6 +178,7 @@ services:
       CONSUMER_BUCKETS: '${CDP_UPLOAD_BUCKET:-mmo-uploads},cdp-uploader-quarantine'
       SQS_ENDPOINT: http://floci:4566
       S3_ENDPOINT: http://floci:4566
+      DYNAMODB_ENDPOINT: http://floci:4566
     networks:
       - cdp-tenant
 
