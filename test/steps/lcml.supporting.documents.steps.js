@@ -26,6 +26,16 @@ const SECTION = 'Supporting documents'
 const SUPPORTING_DOCUMENT_UPLOAD_PATH =
   '/marine-licence/marine-plan-policy/supporting-document-upload'
 
+// Entries read "file – location" or "Policy title (CODE) – location". The
+// frontend integration tests own the exact separator, so either a hyphen or an
+// en dash is accepted here and only the parts are compared.
+const SEPARATOR = ' [-–] '
+const fileAndLocation = (entry) =>
+  entry.match(new RegExp(`^(.+?)${SEPARATOR}(.+)$`))?.slice(1)
+const codeAndLocation = (entry) =>
+  entry.match(new RegExp(`\\(([^)]+)\\)${SEPARATOR}(.+)$`))?.slice(1)
+const fileEntries = (entries) => entries?.map(fileAndLocation) ?? null
+
 async function policyListState(documents) {
   await documents.openPolicyList()
   const sectionShown = (await documents.page.locator('main h2').allInnerTexts())
@@ -178,10 +188,8 @@ function expectCard(card, { file, type, links }) {
   expect(card.title).toBe(file)
   expect(card.type).toBe(type)
   expect(card.policies).toHaveLength(links.length)
-  for (const [index, [code, location]] of links.entries()) {
-    expect(card.policies[index]).toMatch(
-      new RegExp(`\\(${code}\\) - ${location}$`)
-    )
+  for (const [index, link] of links.entries()) {
+    expect(codeAndLocation(card.policies[index])).toEqual(link)
   }
 }
 
@@ -418,17 +426,17 @@ Then(
     const { linkedBeforeDelete, linkedAfterFirstDelete, referring } =
       this.data.supportingDocuments
     const [first, second] = referring
-    expect(linkedBeforeDelete).toEqual({
-      [first]: [`${fileName(0)} - ${LOCATION}`],
-      [second]: [
-        `${fileName(0)} - ${LOCATION}`,
-        `${fileName(1)} - ${CHANGED_LOCATION}`
-      ]
-    })
-    expect(linkedAfterFirstDelete).toEqual({
-      [first]: null,
-      [second]: [`${fileName(1)} - ${CHANGED_LOCATION}`]
-    })
+    expect(fileEntries(linkedBeforeDelete[first])).toEqual([
+      [fileName(0), LOCATION]
+    ])
+    expect(fileEntries(linkedBeforeDelete[second])).toEqual([
+      [fileName(0), LOCATION],
+      [fileName(1), CHANGED_LOCATION]
+    ])
+    expect(linkedAfterFirstDelete[first]).toBeNull()
+    expect(fileEntries(linkedAfterFirstDelete[second])).toEqual([
+      [fileName(1), CHANGED_LOCATION]
+    ])
   }
 )
 
@@ -551,9 +559,7 @@ Then(
 function expectDocumentCard(card, { file, codes }) {
   expect(card.title).toBe(file)
   expect(card.type).toBe(FIRST_TYPE)
-  const links = card.policies.map((policy) =>
-    policy.match(/\(([^)]+)\) - (.+)$/)?.slice(1)
-  )
+  const links = card.policies.map(codeAndLocation)
   expect(links.sort()).toEqual(codes.map((code) => [code, LOCATION]).sort())
 }
 
@@ -701,14 +707,13 @@ Then(
 )
 
 const CHECK_YOUR_ANSWERS_PATH = '/marine-licence/check-your-answers'
-const DOCUMENT_CARD_PREFIX = 'Supporting document - '
+const DOCUMENT_CARD_PREFIX = 'Supporting document'
 
 async function supportingDocumentsShown(documents) {
   return {
     path: pathOf(documents.page),
     onPolicies: await documents.policySupportingDocuments(),
-    cards: await documents.documentCards(),
-    cardIds: await documents.cardIds()
+    cards: await documents.documentCards()
   }
 }
 
@@ -797,12 +802,12 @@ When(
 )
 
 function expectPolicyDocuments(onPolicies, { shared, both, others }) {
-  const listed = (code) => [...(onPolicies[code] ?? [])].sort()
-  expect(listed(shared)).toEqual([`${fileName(0)} - ${LOCATION}`])
+  const listed = (code) => fileEntries(onPolicies[code] ?? []).sort()
+  expect(listed(shared)).toEqual([[fileName(0), LOCATION]])
   expect(listed(both)).toEqual(
     [
-      `${fileName(0)} - ${LOCATION}`,
-      `${fileName(1)} - ${CHANGED_LOCATION}`
+      [fileName(0), LOCATION],
+      [fileName(1), CHANGED_LOCATION]
     ].sort()
   )
   for (const code of others) {
@@ -810,13 +815,16 @@ function expectPolicyDocuments(onPolicies, { shared, both, others }) {
   }
 }
 
+// Card order and exact wording are left to the frontend integration tests;
+// this checks each uploaded document reached its card with its policy links.
 function expectDocumentCards(cards, { shared, both }) {
   expect(cards).toHaveLength(2)
-  const linked = (card) =>
-    card.policies.map((policy) => policy.match(/\(([^)]+)\) - (.+)$/)?.slice(1))
-  expect(cards.map(({ title, type }) => ({ title, type }))).toEqual([
-    { title: `${DOCUMENT_CARD_PREFIX}${fileName(0)}`, type: FIRST_TYPE },
-    { title: `${DOCUMENT_CARD_PREFIX}${fileName(1)}`, type: FIRST_TYPE }
+  const linked = (card) => card.policies.map(codeAndLocation)
+  expect(
+    cards.map(({ title, type }) => ({ title: fileAndLocation(title), type }))
+  ).toEqual([
+    { title: [DOCUMENT_CARD_PREFIX, fileName(0)], type: FIRST_TYPE },
+    { title: [DOCUMENT_CARD_PREFIX, fileName(1)], type: FIRST_TYPE }
   ])
   expect(linked(cards[0]).sort()).toEqual(
     [
@@ -825,18 +833,6 @@ function expectDocumentCards(cards, { shared, both }) {
     ].sort()
   )
   expect(linked(cards[1])).toEqual([[both, CHANGED_LOCATION]])
-}
-
-// The document cards come straight after the last marine plan policies card.
-function expectCardsAfterPolicies(cardIds) {
-  const lastPolicyCard = cardIds.findLastIndex((id) =>
-    id.startsWith('marine-plan-policies-card')
-  )
-  expect(lastPolicyCard).toBeGreaterThanOrEqual(0)
-  expect(cardIds.slice(lastPolicyCard + 1, lastPolicyCard + 3)).toEqual([
-    'document-card-1',
-    'document-card-2'
-  ])
 }
 
 Then(
@@ -849,12 +845,11 @@ Then(
 )
 
 Then(
-  'Check your answers shows a {string} card for each document after the marine plan policies cards, with its type and policies and one Change link',
+  'Check your answers shows a {string} card for each document, with its type and policies and one Change link',
   function (prefix) {
     const { codes, checkYourAnswers } = this.data.supportingDocuments
-    expect(prefix).toBe(DOCUMENT_CARD_PREFIX.trim())
+    expect(prefix).toBe(DOCUMENT_CARD_PREFIX)
     expectDocumentCards(checkYourAnswers.cards, codes)
-    expectCardsAfterPolicies(checkYourAnswers.cardIds)
     for (const card of checkYourAnswers.cards) {
       expect(card.links).toEqual([
         {
@@ -888,7 +883,6 @@ Then(
     expect(viewDetails.path).toMatch(/^\/marine-licence\/view-details\//)
     expectPolicyDocuments(viewDetails.onPolicies, codes)
     expectDocumentCards(viewDetails.cards, codes)
-    expectCardsAfterPolicies(viewDetails.cardIds)
     expect(viewDetails.cards.flatMap((card) => card.links)).toEqual([])
   }
 )
@@ -937,8 +931,8 @@ Then(
     expect(list.task).toEqual({ status: 'Completed', hint: '' })
     await documents.openPolicy(first)
     expect(await documents.refersToDocument.isChecked()).toBe(true)
-    expect(await documents.documentsLinkedToPolicy()).toEqual([
-      `${fileName(0)} - ${LOCATION}`
+    expect(fileEntries(await documents.documentsLinkedToPolicy())).toEqual([
+      [fileName(0), LOCATION]
     ])
   }
 )
