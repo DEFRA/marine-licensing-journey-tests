@@ -166,13 +166,6 @@ export default class LcmlSupportingDocumentsPage {
       )
   }
 
-  // The ids of the summary cards on the page, in page order.
-  cardIds() {
-    return this.page
-      .locator('main .govuk-summary-card')
-      .evaluateAll((cards) => cards.map((card) => card.id))
-  }
-
   async insetText(hasText) {
     const inset = this.page.locator('main .govuk-inset-text', { hasText })
     return (await inset.count()) ? inset : null
