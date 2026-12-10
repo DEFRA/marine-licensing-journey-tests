@@ -55,6 +55,10 @@ const CONSULTATION_TYPES = {
       main.getByRole('link', { name: 'Respond to the notification' })
   }
 }
+// Days to respond for all consultees, set in Prepare for consultation: one of
+// the 14, 21 or 28 the form offers.
+const DAYS_TO_RESPOND = 21
+const CONSULTEE_SIGN_IN_ATTEMPTS = 3
 const NOT_A_CONSULTEE = 'Dredging Co'
 const CONSULTEE_RESPONSE =
   'Journey test advice: no objection to the works.\nAvoid the bird nesting season from March to August.'
@@ -195,12 +199,12 @@ When(
     consultation.prepareSavedUnticked = await savePrepareForConsultationTask(
       page,
       caseUrl,
-      { complete: false }
+      { complete: false, daysToRespond: DAYS_TO_RESPOND }
     )
     consultation.prepareSavedTicked = await savePrepareForConsultationTask(
       page,
       caseUrl,
-      { complete: true }
+      { complete: true, daysToRespond: DAYS_TO_RESPOND }
     )
 
     consultation.startAfterPreparation = {
@@ -271,7 +275,7 @@ Then(
 )
 
 Then(
-  'Prepare for consultation was "In Progress" when saved unticked and "Done" when saved ticked',
+  'Prepare for consultation was "In progress" when saved unticked and "Done" when saved ticked',
   function () {
     const {
       consultationType,
@@ -287,7 +291,7 @@ Then(
         type: CONSULTATION_TYPES[consultationType].type
       }
     ])
-    expect(prepareSavedUnticked).toBe('In Progress')
+    expect(prepareSavedUnticked).toBe('In progress')
     expect(prepareSavedTicked).toBe('Done')
   }
 )
@@ -371,9 +375,44 @@ function todayInLondon() {
   return `${day} ${MONTHS[month - 1]} ${year}`
 }
 
-function receivedDate(text) {
+// Whole days since the epoch for a "10 Dec 2026" date, so dates can be
+// compared and subtracted.
+function dayNumber(text) {
   const [day, month, year] = text.split(' ')
-  return new Date(Number(year), MONTHS.indexOf(month), Number(day)).getTime()
+  return Date.UTC(Number(year), MONTHS.indexOf(month), Number(day)) / 86_400_000
+}
+
+const OPEN_COLUMNS = [
+  'Application name',
+  'Reference',
+  'Marine plan area',
+  'Type',
+  'Status',
+  'Closing date',
+  'Received',
+  'Assigned to'
+]
+const OPEN_STATUSES = ['Response needed', 'For information']
+const byText = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
+  .compare
+
+// The countdown a closing date shows: only for a request for advice closing
+// within 7 days, orange from 7 to 3 days and red from 2 days.
+function expectedCountdown(type, daysLeft) {
+  if (type !== 'Request for advice' || daysLeft > 7) {
+    return { countdown: null, colour: null, bold: false }
+  }
+  const countdowns = { 0: 'Closes today', 1: 'Closes tomorrow' }
+  return {
+    countdown: countdowns[daysLeft] ?? `Closes in ${daysLeft} days`,
+    colour: daysLeft <= 2 ? 'red' : 'orange',
+    bold: true
+  }
+}
+
+function closingDay(row) {
+  const [date] = row['Closing date'].lines
+  return date === '-' ? null : dayNumber(date)
 }
 
 async function signInAsConsultee(world) {
@@ -385,19 +424,32 @@ async function signInAsConsultee(world) {
     )
   }
   const config = getConfig()
-  const context = await world.browserContext.browser().newContext({
-    viewport: { width: 1920, height: 1080 }
-  })
-  world.consulteeContext = context
-  const page = await context.newPage()
-  page.setDefaultTimeout(30_000)
-  await page.goto(new URL('/consultations', config.baseURL).toString())
-  await loginWithRealDefraId(page, { userId, password })
-  await acceptCookies(page)
-  if (!ConsultationsPage.PATH.test(new URL(page.url()).pathname)) {
-    await page.goto(new URL('/consultations', config.baseURL).toString())
+  const consultations = new URL('/consultations', config.baseURL).toString()
+  // Both examples sign in as the same consultee and usually get there at the
+  // same moment, when one or both sign-ins can stall, so wait and try again.
+  for (let attempt = 1; ; attempt++) {
+    const context = await world.browserContext.browser().newContext({
+      viewport: { width: 1920, height: 1080 }
+    })
+    world.consulteeContext = context
+    const page = await context.newPage()
+    page.setDefaultTimeout(30_000)
+    try {
+      await page.goto(consultations)
+      await loginWithRealDefraId(page, { userId, password })
+      await acceptCookies(page)
+      if (!ConsultationsPage.PATH.test(new URL(page.url()).pathname)) {
+        await page.goto(consultations)
+      }
+      return page
+    } catch (error) {
+      await context.close()
+      if (attempt === CONSULTEE_SIGN_IN_ATTEMPTS) {
+        throw error
+      }
+      await new Promise((resolve) => setTimeout(resolve, attempt * 20_000))
+    }
   }
-  return page
 }
 
 async function waitForConsultationRow(page, reference) {
@@ -414,13 +466,16 @@ async function waitForConsultationRow(page, reference) {
   return dashboard
 }
 
+async function readRows(dashboard) {
+  const headings = await dashboard.headings()
+  const rows = (await dashboard.rowDetails()).map((cells) =>
+    Object.fromEntries(headings.map(({ text }, i) => [text, cells[i]]))
+  )
+  return { headings, rows }
+}
+
 async function readDashboard(dashboard, reference) {
-  const headers = (await dashboard.columnHeaders.allInnerTexts()).map(
-    (header) => header.trim()
-  )
-  const rows = (await dashboard.rowCells()).map((cells) =>
-    Object.fromEntries(headers.map((header, i) => [header, cells[i]]))
-  )
+  const { headings, rows } = await readRows(dashboard)
   return {
     heading: await dashboard.heading.innerText(),
     headerLinks: await dashboard.headerLinks.allInnerTexts(),
@@ -429,11 +484,27 @@ async function readDashboard(dashboard, reference) {
     organisationShown: await dashboard
       .organisationName(CONSULTEE_ORGANISATION.organisationName)
       .isVisible(),
-    headers,
-    sortControls: await dashboard.headerSortControls(),
-    received: rows.map((row) => receivedDate(row.Received)),
-    row: rows.filter((row) => row.Reference === reference)
+    openTab: (await dashboard.openTab.innerText()).trim(),
+    openTabCurrent: await dashboard.openTab.getAttribute('aria-current'),
+    headings,
+    rows,
+    row: rows.filter((row) => row.Reference?.lines[0] === reference)
   }
+}
+
+// Clicks the Reference heading twice, reading the sort and the order of the
+// references after each click.
+async function sortByReferenceTwice(dashboard) {
+  const sorts = []
+  for (let click = 0; click < 2; click++) {
+    await dashboard.sortBy('Reference')
+    const { headings, rows } = await readRows(dashboard)
+    sorts.push({
+      sort: headings.find(({ text }) => text === 'Reference').sort,
+      references: rows.map((row) => row.Reference.lines[0])
+    })
+  }
+  return sorts
 }
 
 async function openRequest(page, dashboard, projectName, consultationType) {
@@ -441,6 +512,10 @@ async function openRequest(page, dashboard, projectName, consultationType) {
     .getByRole('link', { name: projectName, exact: true })
     .click()
   await page.waitForLoadState('load')
+  return readRequest(page, consultationType)
+}
+
+async function readRequest(page, consultationType) {
   const main = page.locator('main')
   return {
     path: new URL(page.url()).pathname,
@@ -464,6 +539,7 @@ async function respondAsConsultee(world, consultationType) {
     const page = await signInAsConsultee(world)
     let dashboard = await waitForConsultationRow(page, reference)
     const before = await readDashboard(dashboard, reference)
+    const referenceSorts = await sortByReferenceTwice(dashboard)
     const request = await openRequest(
       page,
       dashboard,
@@ -483,32 +559,91 @@ async function respondAsConsultee(world, consultationType) {
 
     dashboard = new ConsultationsPage(page)
     const after = await readDashboard(dashboard, reference)
-    const requestAfterResponse = await openRequest(
-      page,
-      dashboard,
-      projectName,
-      consultationType
-    )
-    return { before, request, responsePage, after, requestAfterResponse }
+    // A responded consultation is no longer open, so it is reopened by its
+    // address rather than from the Open list.
+    await page.goto(new URL(request.path, page.url()).toString())
+    await page.waitForLoadState('load')
+    const requestAfterResponse = await readRequest(page, consultationType)
+    return {
+      before,
+      referenceSorts,
+      request,
+      responsePage,
+      after,
+      requestAfterResponse
+    }
   } finally {
     await world.consulteeContext?.close()
   }
 }
 
+// Every row on the Open list is open: its status still needs attention, it has
+// not closed, and its closing date shows the countdown its days left call for.
+function expectOnlyOpenRows(rows, today) {
+  for (const row of rows) {
+    const reference = row.Reference.lines[0]
+    expect(OPEN_STATUSES, reference).toContain(row.Status.lines[0])
+    const closing = closingDay(row)
+    if (closing === null) {
+      continue
+    }
+    expect(closing, `${reference} has closed`).toBeGreaterThanOrEqual(today)
+    const { countdown, colour, bold } = row['Closing date']
+    expect({ countdown, colour, bold }, reference).toEqual(
+      expectedCountdown(row.Type.lines[0], closing - today)
+    )
+  }
+}
+
+function expectSortedByClosingDate(rows) {
+  const closingDays = rows.map((row) => closingDay(row) ?? Infinity)
+  expect(closingDays).toEqual([...closingDays].sort((a, b) => a - b))
+}
+
+function expectOurRow(row, { projectName, reference, type, status, today }) {
+  const lines = Object.fromEntries(
+    Object.entries(row).map(([column, cell]) => [column, cell.lines])
+  )
+  expect(lines).toEqual(
+    expect.objectContaining({
+      'Application name': [projectName],
+      Reference: [reference],
+      Type: [type],
+      Status: [status],
+      Received: [todayInLondon()],
+      'Assigned to': ['-']
+    })
+  )
+  // The site is in at least one marine plan area, listed alphabetically one
+  // per line.
+  const areas = row['Marine plan area'].lines
+  expect(areas.length).toBeGreaterThan(0)
+  expect(areas).not.toContain('-')
+  expect(areas).toEqual([...areas].sort(byText))
+  // The closing date is the received date plus the days to respond.
+  expect(closingDay(row) - today).toBe(DAYS_TO_RESPOND)
+  const { countdown, colour, bold } = row['Closing date']
+  expect({ countdown, colour, bold }).toEqual({
+    countdown: null,
+    colour: null,
+    bold: false
+  })
+}
+
 Then(
-  /^the consultee's Consultations dashboard showed the (request for advice|application notification) as "([^"]+)", and as "Responded" with their response once they had responded$/,
+  /^the consultee's Open consultations listed the (request for advice|application notification) as "([^"]+)" with its closing date, sorted by closing date and re-sortable by column, and no longer listed it once they had responded$/,
   function (consultationType, statusBeforeResponding) {
-    const { before, request, responsePage, after, requestAfterResponse } =
-      this.data.consultation.consultee
+    const {
+      before,
+      referenceSorts,
+      request,
+      responsePage,
+      after,
+      requestAfterResponse
+    } = this.data.consultation.consultee
     const { type, path, heading } = CONSULTATION_TYPES[consultationType]
     const { projectName, applicationReference } = this.data
-    const dashboardRow = (status) => ({
-      'Application name': projectName,
-      Type: type,
-      Reference: applicationReference,
-      Status: status,
-      Received: todayInLondon()
-    })
+    const today = dayNumber(todayInLondon())
 
     expect(before.heading).toBe('Consultations')
     expect(before.headerLinks).toEqual([
@@ -519,12 +654,36 @@ Then(
     expect(before.currentHeaderLink).toBe('Consultations')
     expect(before.phaseBannerShown).toBe(true)
     expect(before.organisationShown).toBe(true)
-    expect([...before.headers].sort()).toEqual(
-      ['Application name', 'Received', 'Reference', 'Status', 'Type'].sort()
+    expect(before.openTab).toBe(`Open (${before.rows.length})`)
+    expect(before.openTabCurrent).toBe('page')
+    expect(before.headings).toEqual(
+      OPEN_COLUMNS.map((text) => ({
+        text,
+        sortable: text !== 'Assigned to',
+        sort:
+          text === 'Assigned to'
+            ? null
+            : text === 'Closing date'
+              ? 'ascending'
+              : 'none'
+      }))
     )
-    expect(before.sortControls).toBe(0)
-    expect(before.received).toEqual([...before.received].sort((a, b) => b - a))
-    expect(before.row).toEqual([dashboardRow(statusBeforeResponding)])
+    expectOnlyOpenRows(before.rows, today)
+    expectSortedByClosingDate(before.rows)
+    expect(before.row).toHaveLength(1)
+    expectOurRow(before.row[0], {
+      projectName,
+      reference: applicationReference,
+      type,
+      status: statusBeforeResponding,
+      today
+    })
+
+    const ascending = [...referenceSorts[0].references].sort(byText)
+    expect(referenceSorts).toEqual([
+      { sort: 'ascending', references: ascending },
+      { sort: 'descending', references: [...ascending].reverse() }
+    ])
 
     expect(request).toEqual({
       path: expect.stringMatching(path),
@@ -539,7 +698,8 @@ Then(
       heading: 'Your response'
     })
 
-    expect(after.row).toEqual([dashboardRow('Responded')])
+    expect(after.row).toEqual([])
+    expect(after.openTab).toBe(`Open (${after.rows.length})`)
     expect(requestAfterResponse).toEqual({
       ...request,
       respondActions: 0,
