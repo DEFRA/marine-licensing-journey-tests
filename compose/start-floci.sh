@@ -39,6 +39,21 @@ aws --endpoint-url=http://localhost:4566 s3api put-bucket-notification-configura
 # We can add this in here - as compose is only used for local dev.
 aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name cdp-uploader-download-requests
 
+# CDP Uploader session store (DynamoDB)
+if aws --endpoint-url=http://localhost:4566 dynamodb describe-table --table-name cdp-uploader-session >/dev/null 2>&1; then
+  echo "Table 'cdp-uploader-session' already exists"
+else
+  aws --endpoint-url=http://localhost:4566 dynamodb create-table \
+    --table-name cdp-uploader-session \
+    --attribute-definitions AttributeName=id,AttributeType=S \
+    --key-schema AttributeName=id,KeyType=HASH \
+    --provisioned-throughput ReadCapacityUnits=1,WriteCapacityUnits=1
+fi
+
+aws --endpoint-url=http://localhost:4566 dynamodb update-time-to-live \
+  --table-name cdp-uploader-session \
+  --time-to-live-specification "Enabled=true,AttributeName=expiresAt"
+
 # DLQ first so the main queue's redrive
 # policy can reference it. A job gets maxReceiveCount (3) delivery attempts;
 # after that the message dead-letters and the DLQ worker marks the job failed
