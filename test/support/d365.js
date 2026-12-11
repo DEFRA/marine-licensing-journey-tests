@@ -1614,7 +1614,7 @@ export async function completePublicRegisterTask(page, assessment) {
   const status = await readTaskStatus(
     page,
     taskId,
-    assessment.markComplete ? 'Done' : 'In Progress'
+    assessment.markComplete ? 'Done' : 'In progress'
   )
 
   await page.goto(caseUrl)
@@ -2030,13 +2030,13 @@ async function readWebResourceText(page, fragment) {
   return text
 }
 
-async function setTaskComplete(page, complete) {
+async function setTaskField(page, field, value, description) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const set = await page.evaluate(
       `(() => { ${XRM_FINDER}
-        const attribute = Xrm?.Page.getAttribute('${TASK_COMPLETE_FIELD}')
+        const attribute = Xrm?.Page.getAttribute('${field}')
         if (!attribute) return false
-        attribute.setValue(${complete})
+        attribute.setValue(${JSON.stringify(value)})
         attribute.fireOnChange()
         return true
       })()`
@@ -2046,7 +2046,11 @@ async function setTaskComplete(page, complete) {
     }
     await page.waitForTimeout(1_000)
   }
-  throw new Error('The task form did not load its complete checkbox')
+  throw new Error(`The task form did not load its ${description}`)
+}
+
+function setTaskComplete(page, complete) {
+  return setTaskField(page, TASK_COMPLETE_FIELD, complete, 'complete checkbox')
 }
 
 async function saveAndCloseTask(page, caseUrl) {
@@ -2102,6 +2106,11 @@ export async function readStartConsultationTask(page) {
   ) {
     await page.waitForTimeout(1_000)
     notices = await readFormMessages(page)
+  }
+  // D365 can show the "cannot start" notice a moment before it locks the
+  // confirmation, so wait for the lock rather than read it too soon.
+  if (!confirmation.disabled && /cannot start/i.test(String(notices ?? ''))) {
+    confirmation.disabled = await waitForTaskCompleteLocked(page)
   }
   const task = {
     confirmation,
@@ -2487,18 +2496,28 @@ export async function addConsultee(page, taskUrl, consultee) {
   return result
 }
 
+// The days every consultee has to respond: the form offers 14, 21 or 28, and
+// will not save without one.
+const DAYS_TO_RESPOND_FIELD = 'mmo_daystorespondforallconsultees'
+
 export async function savePrepareForConsultationTask(
   page,
   caseUrl,
-  { complete }
+  { complete, daysToRespond }
 ) {
   await page.goto(caseUrl)
   await page.waitForLoadState('load')
   await openCaseTask(page, PREPARE_FOR_CONSULTATION_TASK)
   const taskId = new URL(page.url()).searchParams.get('id').replace(/[{}]/g, '')
+  await setTaskField(
+    page,
+    DAYS_TO_RESPOND_FIELD,
+    daysToRespond,
+    'days to respond'
+  )
   await setTaskComplete(page, complete)
   await saveAndCloseTask(page, caseUrl)
-  return readTaskStatus(page, taskId, complete ? 'Done' : 'In Progress')
+  return readTaskStatus(page, taskId, complete ? 'Done' : 'In progress')
 }
 
 export async function saveStartConsultationTask(page, { confirm }) {
