@@ -257,6 +257,10 @@ services:
       MONGO_DATABASE: marine-licensing-public-register
       SQS_ENDPOINT: http://floci:4566
       PUBLIC_REGISTER_SQS_ENABLED: 'true'
+      # The development build defaults to pino-pretty, whose logging worker
+      # crashes on startup ("this should not happen: undefined" from
+      # thread-stream). Log in ECS format, as production does.
+      LOG_FORMAT: ecs
     depends_on:
       mongodb:
         condition: service_healthy
@@ -269,7 +273,9 @@ services:
     volumes:
       - ../marine-licensing-public-register/src:/home/node/src
       - ../marine-licensing-public-register/package.json:/home/node/package.json
-      # node --watch crashes if --env-file-if-exists=.env points at a missing file
+      # node --watch crashes if --env-file-if-exists=.env points at a missing file.
+      # The file must exist before `up`, or Docker creates a .env folder in its
+      # place: touch ../marine-licensing-public-register/.env
       - ../marine-licensing-public-register/.env:/home/node/.env
     healthcheck:
       # development image has wget, not curl

@@ -35,23 +35,59 @@ export default class ConsultationsPage {
     return this.page.locator('.govuk-phase-banner')
   }
 
+  // The "Open (X)" tab above the table.
+  get openTab() {
+    return this.page.locator('.moj-sub-navigation__link', { hasText: 'Open' })
+  }
+
   organisationName(name) {
     return this.page.locator('.app-border-bottom span', { hasText: name })
   }
 
-  async rowCells() {
+  // Each column heading, whether it can be sorted, and its current sort.
+  headings() {
+    return this.columnHeaders.evaluateAll((headers) =>
+      headers.map((header) => ({
+        text: header.innerText.trim(),
+        sortable: Boolean(header.querySelector('a')),
+        sort: header.getAttribute('aria-sort')
+      }))
+    )
+  }
+
+  // Every row as its cells, each with its lines of text and, for the closing
+  // date, the countdown, its colour and whether the date is bold.
+  rowDetails() {
     return this.rows.evaluateAll((rows) =>
       rows.map((row) =>
-        [...row.querySelectorAll('th, td')].map((cell) =>
-          cell.textContent.trim().replace(/\s+/g, ' ')
-        )
+        [...row.querySelectorAll('th, td')].map((cell) => {
+          const contextual = cell.querySelector('.app-contextual-date')
+          return {
+            lines: cell.innerText
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean),
+            countdown:
+              contextual
+                ?.querySelector('.app-contextual-date__label')
+                ?.innerText.trim() ?? null,
+            colour:
+              contextual?.className.match(/app-contextual-date--(\w+)/)?.[1] ??
+              null,
+            bold: Boolean(
+              cell.querySelector('strong.app-contextual-date__date')
+            )
+          }
+        })
       )
     )
   }
 
-  async headerSortControls() {
-    return this.table
-      .locator('thead [aria-sort], thead button, thead a')
-      .count()
+  async sortBy(column) {
+    await this.columnHeaders
+      .filter({ hasText: column })
+      .getByRole('link')
+      .click()
+    await this.page.waitForLoadState('load')
   }
 }

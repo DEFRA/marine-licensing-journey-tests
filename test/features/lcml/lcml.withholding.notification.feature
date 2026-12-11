@@ -68,4 +68,4 @@ Feature: LCML: Telling the applicant what we decided about withholding their inf
     Examples:
       | outcome                             | decision                             | completion | status      |
       | that withholds everything           | Agree - withhold all of it           | marked     | Done        |
-      | saved without being marked complete | Agree - but only withhold some of it | not marked | In Progress |
+      | saved without being marked complete | Agree - but only withhold some of it | not marked | In progress |
