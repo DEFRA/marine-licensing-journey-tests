@@ -11,10 +11,11 @@ Feature: LCML: Activity description for an activity on a site
     And the page caption shows the project name and "Site 1 - Activity 1"
     And the activity description textbox is empty
 
-  Scenario: Validation error when activity description exceeds 1000 characters
+  @issue=ML-1649
+  Scenario: Validation error when activity description exceeds 2,000 characters
     Given the user is on the activity description page for "Site 1 - Activity 1" after uploading a "KML" file
-    When the user enters an activity description with 1001 characters and saves
-    Then the activity description error "Activity description must be 1000 characters or less" is displayed
+    When the user enters an activity description with 2001 characters and saves
+    Then the activity description error "Activity description must be 2,000 characters or less" is displayed
 
   Scenario: Save activity description returns to review site details with the entered text
     Given the user is on the activity description page for "Site 1 - Activity 1" after uploading a "KML" file
