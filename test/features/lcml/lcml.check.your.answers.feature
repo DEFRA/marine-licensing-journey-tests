@@ -16,7 +16,7 @@ Feature: LCML: Check your answers marine plan policies
 
   @issue=ML-1703
   Scenario: Check your answers and View details show the supporting documents against their policies and in a card per document
-    Given an organisation user has completed the site details for a marine licence application
+    Given an organisation user has completed every task except the marine plan policies for a marine licence application
     When the user completes every policy consideration, links one document to the first two policies and another to the second only, checks the supporting documents on Check your answers and sends the application
     Then each marine plan policy on Check your answers lists the supporting documents linked to it and where the information is, and a policy with no documents lists none
     And Check your answers shows a "Supporting document" card for each document, with its type and policies and one Change link

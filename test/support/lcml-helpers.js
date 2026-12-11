@@ -1023,9 +1023,13 @@ export async function changeSiteLocationToShapefile(world, filePath) {
   await finishSiteDetailsAndContinue(page)
 }
 
+// opts.siteDetailsOnly leaves the other tasks untouched, for scenarios that
+// only need the site details completed and the marine plan policies queried.
 export async function completeManualCircleApp(world, opts = {}) {
   await loginAndStartApplication(world, 'organisation')
-  await completeNonSiteTasks(world, opts)
+  if (!opts.siteDetailsOnly) {
+    await completeNonSiteTasks(world, opts)
+  }
   await navigateToManualSiteEntry(world)
   world.data.site = await enterCircleSiteDetails(world, {
     siteName: `Circle Site ${faker.location.city()}`,
