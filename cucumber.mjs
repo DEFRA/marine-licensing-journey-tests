@@ -125,8 +125,9 @@ export const iat = {
 // second Chromium for Dynamics on top of the one the worker already holds. Five
 // workers therefore means up to ten browsers at once, which exhausts the CDP
 // container's memory. Those scenarios are wait-bound rather than CPU-bound, so
-// fewer workers costs little wall-clock time.
-const cdpWorkers = process.env.ENVIRONMENT === 'test' ? '2' : '5'
+// fewer workers costs little wall-clock time. Other environments run no @d365
+// scenarios, so each worker holds one browser and 8 workers fit.
+const cdpWorkers = process.env.ENVIRONMENT === 'test' ? '2' : '8'
 
 export const cdp = {
   ...common,

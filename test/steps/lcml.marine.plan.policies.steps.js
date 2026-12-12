@@ -69,17 +69,33 @@ async function completeAllPolicyConsiderations(page) {
   }
 }
 
+// Completing the site details triggers the marine plan policy query (served by
+// the marine-licensing-api-stub), which redirects to the task list once the
+// query has completed.
+async function completeSiteDetailsAndQueryPolicies(world, opts) {
+  await completeManualCircleApp(world, opts)
+  await expect(world.page).toHaveURL(/marine-licence\/task-list/, {
+    timeout: 60_000
+  })
+}
+
+// Only the site details: the other tasks are left alone, as filling them in
+// through the UI costs about 15 seconds that these scenarios do not need.
 Given(
   'an organisation user has completed the site details for a marine licence application',
   { timeout: 180_000 },
   async function () {
-    await completeManualCircleApp(this)
-    // Completing the site details triggers the marine plan policy query (served
-    // by the marine-licensing-api-stub), which redirects to the task list once
-    // the query has completed.
-    await expect(this.page).toHaveURL(/marine-licence\/task-list/, {
-      timeout: 60_000
-    })
+    await completeSiteDetailsAndQueryPolicies(this, { siteDetailsOnly: true })
+  }
+)
+
+// For scenarios that need every other task done too, such as reaching Check
+// your answers or the Check and send button.
+Given(
+  'an organisation user has completed every task except the marine plan policies for a marine licence application',
+  { timeout: 180_000 },
+  async function () {
+    await completeSiteDetailsAndQueryPolicies(this)
   }
 )
 
