@@ -1242,16 +1242,13 @@ export function publicViewDetailsUrl(applicationReference) {
   ).toString()
 }
 
-export async function openPublicViewDetails(world) {
-  await world.page.goto(publicViewDetailsUrl(world.data.applicationReference))
-  await world.page.waitForLoadState('load')
-}
-
 // Opens the public View details URL after clearing session cookies so the page
 // is loaded as an external / unauthenticated user (Dynamics link recipient).
 export async function openPublicViewDetailsAsExternalUser(world) {
   await world.browserContext.clearCookies()
-  await world.page.goto(publicViewDetailsUrl(world.data.applicationReference))
+  world.publicViewDetailsResponse = await world.page.goto(
+    publicViewDetailsUrl(world.data.applicationReference)
+  )
   await world.page.waitForLoadState('load')
 }
 

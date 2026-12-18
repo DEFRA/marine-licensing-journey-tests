@@ -12,12 +12,6 @@ Feature: LCML: View details page shows sites and activities
     And the View details page shows an activity details card
     And the Application overview card shows who the marine licence is for
 
-  Scenario: Public View details shows the submitted sites
-    Given an organisation user has submitted a marine licence application with uploaded sites
-    When the user opens the public View details link for the submitted marine licence
-    Then the View details page shows the "File upload" site location method
-    And the View details page shows an uploaded site card with a name and a map
-
   @issue=ML-1377 @issue=ML-1457 @issue=ML-1491 @issue=ML-1370
   Scenario: View details shows the marine plan policies, fee estimate and invoicing cards
     Given an organisation user has submitted a marine licence application with marine plan policies
@@ -34,15 +28,11 @@ Feature: LCML: View details page shows sites and activities
     When the user opens View details for the submitted marine licence
     Then the fee estimate card has no Change link
 
-  @issue=ML-1377 @issue=ML-1457 @issue=ML-1491 @issue=ML-1432 @issue=ML-1370 @issue=ML-1543
-  Scenario: Public View details shows applicant-framed content and hides sensitive cards
-    Given an organisation user has submitted a marine licence application with marine plan policies
+  @issue=ML-1626
+  Scenario: Public View details is not available before consultation started
+    Given an organisation user has submitted a marine licence application with marine plan policies, withholding nothing from the public register
     When an external user opens the public View details page using the application reference
-    Then the public View details page shows the project heading, Application overview and the application name as the first project detail
-    And the Application overview card shows who the marine licence is for
-    And the activity details card uses the external-user sub-activity label
-    And the marine plan policies cards show Applicant's consideration with no Change links
-    And the fee estimate, invoicing details and sharing project information cards are not displayed
+    Then the public View details page responds with status 403
 
   @real-defra-id @d365 @shared-marine-licence @issue=ML-1407 @issue=ML-1375 @issue=ML-1439
   Scenario: A submitted marine licence case is shown in the D365 workbasket and case summary

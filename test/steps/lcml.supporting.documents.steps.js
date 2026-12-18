@@ -8,7 +8,6 @@ import LcmlSupportingDocumentsPage, {
 import {
   completeManualCircleApp,
   ensureReadyForReviewAndSend,
-  openPublicViewDetailsAsExternalUser,
   openViewDetailsFromDashboard
 } from '../support/lcml-helpers.js'
 
@@ -740,8 +739,7 @@ async function finishPoliciesAndCheckAnswers(documents) {
   await page.waitForLoadState('load')
 }
 
-async function sendFromCheckYourAnswers(world) {
-  const page = world.page
+async function sendFromCheckYourAnswers(page) {
   await page.locator('main button:has-text("Continue")').click()
   await page.waitForLoadState('load')
   await page.locator('button:has-text("Confirm and send information")').click()
@@ -749,9 +747,6 @@ async function sendFromCheckYourAnswers(world) {
   await expect(page.locator('.govuk-panel__title')).toBeVisible({
     timeout: 30_000
   })
-  world.data.applicationReference = (
-    await page.locator('.govuk-panel__body strong').textContent()
-  ).trim()
 }
 
 When(
@@ -788,19 +783,16 @@ When(
     await documents.continueFromReview()
     const afterContinue = pathOf(this.page)
 
-    await sendFromCheckYourAnswers(this)
+    await sendFromCheckYourAnswers(this.page)
     await openViewDetailsFromDashboard(this)
     const viewDetails = await supportingDocumentsShown(documents)
-    await openPublicViewDetailsAsExternalUser(this)
-    const publicViewDetails = await supportingDocumentsShown(documents)
 
     this.data.supportingDocuments = {
       codes: { shared, both, others: codes.slice(2) },
       checkYourAnswers,
       changeOpened,
       afterContinue,
-      viewDetails,
-      publicViewDetails
+      viewDetails
     }
   }
 )
@@ -890,18 +882,6 @@ Then(
     expect(viewDetails.cards.flatMap((card) => card.links)).toEqual([])
   }
 )
-
-Then('the public View details page shows no supporting documents', function () {
-  const { publicViewDetails } = this.data.supportingDocuments
-  expect(publicViewDetails.path).toMatch(
-    /^\/marine-licence\/view-public-details\//
-  )
-  expect(Object.keys(publicViewDetails.onPolicies).length).toBeGreaterThan(0)
-  expect(Object.values(publicViewDetails.onPolicies).filter(Boolean)).toEqual(
-    []
-  )
-  expect(publicViewDetails.cards).toEqual([])
-})
 
 Given(
   'an organisation user has completed a marine licence ready to review, with a supporting document linked to the first policy',
