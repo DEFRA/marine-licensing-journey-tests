@@ -37,7 +37,7 @@ Feature: LCML: View details page shows sites and activities
   @issue=ML-1377 @issue=ML-1457 @issue=ML-1491 @issue=ML-1432 @issue=ML-1370 @issue=ML-1543
   Scenario: Public View details shows applicant-framed content and hides sensitive cards
     Given an organisation user has submitted a marine licence application with marine plan policies
-    When an external user opens the public View details page using the Projects page mongo id
+    When an external user opens the public View details page using the application reference
     Then the public View details page shows the project heading, Application overview and the application name as the first project detail
     And the Application overview card shows who the marine licence is for
     And the activity details card uses the external-user sub-activity label

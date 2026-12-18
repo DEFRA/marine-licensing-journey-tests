@@ -1231,25 +1231,27 @@ export async function readMarineLicenceIdFromProjects(world) {
   return marineLicenceId
 }
 
-export function publicViewDetailsUrl(marineLicenceId) {
+export function applicationReferenceUrlSegment(applicationReference) {
+  return applicationReference.replaceAll('/', '-')
+}
+
+export function publicViewDetailsUrl(applicationReference) {
   return new URL(
-    `/marine-licence/view-public-details/${marineLicenceId}`,
+    `/marine-licence/view-public-details/${applicationReferenceUrlSegment(applicationReference)}`,
     getConfig().baseURL
   ).toString()
 }
 
-export async function openPublicViewDetailsFromDashboard(world) {
-  const marineLicenceId = await readMarineLicenceIdFromProjects(world)
-  await world.page.goto(publicViewDetailsUrl(marineLicenceId))
+export async function openPublicViewDetails(world) {
+  await world.page.goto(publicViewDetailsUrl(world.data.applicationReference))
   await world.page.waitForLoadState('load')
 }
 
 // Opens the public View details URL after clearing session cookies so the page
 // is loaded as an external / unauthenticated user (Dynamics link recipient).
 export async function openPublicViewDetailsAsExternalUser(world) {
-  const marineLicenceId = await readMarineLicenceIdFromProjects(world)
   await world.browserContext.clearCookies()
-  await world.page.goto(publicViewDetailsUrl(marineLicenceId))
+  await world.page.goto(publicViewDetailsUrl(world.data.applicationReference))
   await world.page.waitForLoadState('load')
 }
 

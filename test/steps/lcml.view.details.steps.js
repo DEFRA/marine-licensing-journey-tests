@@ -10,7 +10,7 @@ import {
   completeManualCircleApp,
   submitMarineLicence,
   openViewDetailsFromDashboard,
-  openPublicViewDetailsFromDashboard,
+  openPublicViewDetails,
   MARINE_PLAN_POLICY_RESPONSE
 } from '../support/lcml-helpers.js'
 import {
@@ -211,7 +211,7 @@ When(
 When(
   'the user opens the public View details link for the submitted marine licence',
   async function () {
-    await openPublicViewDetailsFromDashboard(this)
+    await openPublicViewDetails(this)
   }
 )
 

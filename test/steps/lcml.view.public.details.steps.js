@@ -14,7 +14,7 @@ const INVOICING_CARD = '#invoicing-card'
 const PUBLIC_REGISTER_CARD = '#public-register-card'
 
 When(
-  'an external user opens the public View details page using the Projects page mongo id',
+  'an external user opens the public View details page using the application reference',
   async function () {
     await openPublicViewDetailsAsExternalUser(this)
   }

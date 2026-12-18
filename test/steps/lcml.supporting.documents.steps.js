@@ -740,7 +740,8 @@ async function finishPoliciesAndCheckAnswers(documents) {
   await page.waitForLoadState('load')
 }
 
-async function sendFromCheckYourAnswers(page) {
+async function sendFromCheckYourAnswers(world) {
+  const page = world.page
   await page.locator('main button:has-text("Continue")').click()
   await page.waitForLoadState('load')
   await page.locator('button:has-text("Confirm and send information")').click()
@@ -748,6 +749,9 @@ async function sendFromCheckYourAnswers(page) {
   await expect(page.locator('.govuk-panel__title')).toBeVisible({
     timeout: 30_000
   })
+  world.data.applicationReference = (
+    await page.locator('.govuk-panel__body strong').textContent()
+  ).trim()
 }
 
 When(
@@ -784,7 +788,7 @@ When(
     await documents.continueFromReview()
     const afterContinue = pathOf(this.page)
 
-    await sendFromCheckYourAnswers(this.page)
+    await sendFromCheckYourAnswers(this)
     await openViewDetailsFromDashboard(this)
     const viewDetails = await supportingDocumentsShown(documents)
     await openPublicViewDetailsAsExternalUser(this)

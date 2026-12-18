@@ -44,7 +44,3 @@ export async function signInWithEntra(page) {
 
   await page.waitForLoadState('load').catch(() => {})
 }
-
-export function redactionUrlSegment(applicationReference) {
-  return applicationReference.replaceAll('/', '-')
-}
