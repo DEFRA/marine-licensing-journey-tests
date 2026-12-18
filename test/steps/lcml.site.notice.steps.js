@@ -301,7 +301,7 @@ Then(
   "the site notice QR code and web address go to the application's page on the public register",
   async function () {
     const notice = this.siteNotice
-    const publicPage = publicViewDetailsUrl(notice.marineLicenceId())
+    const publicPage = publicViewDetailsUrl(this.data.applicationReference)
     expect(await notice.decodeQrCode()).toBe(publicPage)
     await expect(notice.webAddress).toHaveText(
       publicPage.replace(/^https?:\/\//, '')

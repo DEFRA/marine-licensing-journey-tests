@@ -1,6 +1,9 @@
 import { expect } from '@playwright/test'
 import { getConfig } from './config.js'
-import { readMarineLicenceIdFromProjects } from './lcml-helpers.js'
+import {
+  readMarineLicenceIdFromProjects,
+  publicViewDetailsUrl
+} from './lcml-helpers.js'
 
 export const ACTION_REQUIRED = 'Action required'
 
@@ -25,9 +28,11 @@ export async function waitForActionRequired(world) {
 }
 
 export function viewDetailsUrl(world, publicView = false) {
-  const route = publicView ? 'view-public-details' : 'view-details'
+  if (publicView) {
+    return publicViewDetailsUrl(world.data.applicationReference)
+  }
   return new URL(
-    `/marine-licence/${route}/${world.data.marineLicenceId}`,
+    `/marine-licence/view-details/${world.data.marineLicenceId}`,
     getConfig().baseURL
   ).toString()
 }

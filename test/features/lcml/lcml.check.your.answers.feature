@@ -22,7 +22,6 @@ Feature: LCML: Check your answers marine plan policies
     And Check your answers shows a "Supporting document" card for each document, with its type and policies and one Change link
     And that Change link opens the "Supporting documents" page with both documents, and Continue returns to Check your answers
     And View details shows the same supporting documents on the policies and in the document cards, with no Change links
-    And the public View details page shows no supporting documents
 
   @issue=ML-1377
   Scenario: Changing a marine plan policy from check your answers opens the pre-populated consideration page

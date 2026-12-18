@@ -5,9 +5,10 @@ import { getConfig } from './config.js'
 import {
   completeUploadApp,
   readMarineLicenceIdFromProjects,
-  submitMarineLicence
+  submitMarineLicence,
+  applicationReferenceUrlSegment
 } from './lcml-helpers.js'
-import { signInWithEntra, redactionUrlSegment } from './entra.js'
+import { signInWithEntra } from './entra.js'
 
 const CACHE_FILE = path.join(
   tmpdir(),
@@ -50,7 +51,7 @@ async function releaseLock() {
 }
 
 export function redactionPath(applicationReference) {
-  return `/marine-licence/redaction/${redactionUrlSegment(applicationReference)}`
+  return `/marine-licence/redaction/${applicationReferenceUrlSegment(applicationReference)}`
 }
 
 export function redactionPreviewPath(applicationReference) {
