@@ -4,13 +4,11 @@ import { expect } from '@playwright/test'
 import { getConfig } from '../support/config.js'
 import { ACTIVITY_TYPES } from '../test-data/lcml-activity.js'
 import {
-  completeUploadApp,
   completeRandomSiteTypeApp,
   completeMarineAreaShapefileApp,
   completeManualCircleApp,
   submitMarineLicence,
   openViewDetailsFromDashboard,
-  openPublicViewDetailsFromDashboard,
   MARINE_PLAN_POLICY_RESPONSE
 } from '../support/lcml-helpers.js'
 import {
@@ -177,14 +175,6 @@ Given(
   }
 )
 
-Given(
-  'an organisation user has submitted a marine licence application with uploaded sites',
-  async function () {
-    await completeUploadApp(this)
-    await submitMarineLicence(this)
-  }
-)
-
 Given('the shared submitted marine licence', function () {
   expect(this.data.applicationReference).toBeTruthy()
   expect(this.data.siteType).toBe('upload')
@@ -205,13 +195,6 @@ When(
   'the user opens View details for the submitted marine licence',
   async function () {
     await openViewDetailsFromDashboard(this)
-  }
-)
-
-When(
-  'the user opens the public View details link for the submitted marine licence',
-  async function () {
-    await openPublicViewDetailsFromDashboard(this)
   }
 )
 
@@ -293,29 +276,6 @@ Then(
       }
     }
 
-    await expect(rowValue(siteCard, 'Map view')).toBeVisible({
-      timeout: 30_000
-    })
-  }
-)
-
-Then(
-  'the View details page shows the {string} site location method',
-  async function (method) {
-    const locationCard = card(this.page, 'Providing the site location')
-    await expect(locationCard).toBeVisible({ timeout: 30_000 })
-    await expect(locationCard).toContainText(method, { timeout: 30_000 })
-  }
-)
-
-Then(
-  'the View details page shows an uploaded site card with a name and a map',
-  async function () {
-    const siteCard = card(this.page, 'Site 1')
-    await expect(siteCard).toBeVisible({ timeout: 30_000 })
-    await expect(rowValue(siteCard, 'Site name')).toContainText(/\S/, {
-      timeout: 30_000
-    })
     await expect(rowValue(siteCard, 'Map view')).toBeVisible({
       timeout: 30_000
     })

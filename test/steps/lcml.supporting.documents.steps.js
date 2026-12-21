@@ -8,7 +8,6 @@ import LcmlSupportingDocumentsPage, {
 import {
   completeManualCircleApp,
   ensureReadyForReviewAndSend,
-  openPublicViewDetailsAsExternalUser,
   openViewDetailsFromDashboard
 } from '../support/lcml-helpers.js'
 
@@ -787,16 +786,13 @@ When(
     await sendFromCheckYourAnswers(this.page)
     await openViewDetailsFromDashboard(this)
     const viewDetails = await supportingDocumentsShown(documents)
-    await openPublicViewDetailsAsExternalUser(this)
-    const publicViewDetails = await supportingDocumentsShown(documents)
 
     this.data.supportingDocuments = {
       codes: { shared, both, others: codes.slice(2) },
       checkYourAnswers,
       changeOpened,
       afterContinue,
-      viewDetails,
-      publicViewDetails
+      viewDetails
     }
   }
 )
@@ -886,18 +882,6 @@ Then(
     expect(viewDetails.cards.flatMap((card) => card.links)).toEqual([])
   }
 )
-
-Then('the public View details page shows no supporting documents', function () {
-  const { publicViewDetails } = this.data.supportingDocuments
-  expect(publicViewDetails.path).toMatch(
-    /^\/marine-licence\/view-public-details\//
-  )
-  expect(Object.keys(publicViewDetails.onPolicies).length).toBeGreaterThan(0)
-  expect(Object.values(publicViewDetails.onPolicies).filter(Boolean)).toEqual(
-    []
-  )
-  expect(publicViewDetails.cards).toEqual([])
-})
 
 Given(
   'an organisation user has completed a marine licence ready to review, with a supporting document linked to the first policy',

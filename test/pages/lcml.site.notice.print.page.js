@@ -8,7 +8,7 @@ export default class LcmlSiteNoticePrintPage {
     this.page = page
   }
 
-  static PATH = /\/marine-licence\/site-notice\/print\/([a-f0-9]{24})$/
+  static PATH = /\/marine-licence\/site-notice\/print\/[a-f0-9]{24}$/
 
   get heading() {
     return this.page.locator('h1')
@@ -48,10 +48,6 @@ export default class LcmlSiteNoticePrintPage {
 
   get printButton() {
     return this.page.getByRole('button', { name: 'Print this page' })
-  }
-
-  marineLicenceId() {
-    return this.page.url().match(LcmlSiteNoticePrintPage.PATH)?.[1]
   }
 
   async links() {
