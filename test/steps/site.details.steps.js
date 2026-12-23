@@ -170,13 +170,19 @@ Given('the site details task is reached', async function () {
 
 // --- Task completion ---
 
-When('the site details task is completed', async function () {
-  try {
-    await completeSiteDetailsFlow(this.page, this.data.siteDetails)
-  } catch {
-    // Flow may stop early due to validation errors — expected for validation tests
+// The multi-site shapefile journeys take about 100 seconds here on a normal
+// CI runner, so the 120-second default times out on a slow one.
+When(
+  'the site details task is completed',
+  { timeout: 240_000 },
+  async function () {
+    try {
+      await completeSiteDetailsFlow(this.page, this.data.siteDetails)
+    } catch {
+      // Flow may stop early due to validation errors — expected for validation tests
+    }
   }
-})
+)
 
 When('the site details task is completed and saved', async function () {
   await completeSiteDetailsFlow(this.page, this.data.siteDetails)

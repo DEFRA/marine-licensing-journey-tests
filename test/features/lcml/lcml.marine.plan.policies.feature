@@ -201,13 +201,13 @@ Feature: LCML: Marine plan policies
 
   @issue=ML-1377
   Scenario: Review and send is hidden while the marine plan policy considerations are incomplete
-    Given an organisation user has completed the site details for a marine licence application
+    Given an organisation user has completed every task except the marine plan policies for a marine licence application
     When the user views the marine licence task list
     Then the Check and send your application button is not displayed
 
   @issue=ML-1377
   Scenario: Review and send is shown once the marine plan policy considerations are completed
-    Given an organisation user has completed the site details for a marine licence application
+    Given an organisation user has completed every task except the marine plan policies for a marine licence application
     When the user completes the marine plan policy considerations and returns to the task list
     Then the Check and send your application button is displayed
 

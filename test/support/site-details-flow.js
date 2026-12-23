@@ -167,6 +167,13 @@ export async function uploadFile(page, filePath) {
 
 // --- Coordinate entry for a single site ---
 
+// A page that rejected the last submit shows the error summary. Validation
+// scenarios stop there; without this check the flow waits out the default
+// timeout for the next page's fields before the step swallows the error.
+async function showsValidationError(page) {
+  return (await page.locator('.govuk-error-summary').count()) > 0
+}
+
 async function enterCoordinatesForSite(page, site) {
   await selectCoordinatesEntryMethod(page, site.siteType)
   await selectCoordinateSystem(page, site.coordinateSystem)
@@ -184,6 +191,9 @@ async function enterCoordinatesForSite(page, site) {
         site.circleData.eastings,
         site.circleData.northings
       )
+    }
+    if (await showsValidationError(page)) {
+      return
     }
     await enterWidth(page, site.circleData.width)
   } else {
