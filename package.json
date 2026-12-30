@@ -39,30 +39,31 @@
     "cleanup:test-data": "node bin/run-cleanup.js"
   },
   "dependencies": {
-    "@aws-sdk/client-sqs": "3.1153.0",
-    "allure-commandline": "2.46.1",
+    "@aws-sdk/client-sqs": "3.1196.0",
+    "allure-commandline": "2.46.2",
     "date-fns": "4.4.0",
-    "undici": "8.12.3"
+    "undici": "8.14.1"
   },
   "devDependencies": {
     "@cucumber/cucumber": "12.6.0",
     "@faker-js/faker": "10.6.0",
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.1.0",
-    "allure-cucumberjs": "3.14.0",
+    "allure-cucumberjs": "3.16.0",
     "eslint": "^9.22.0",
-    "glob": "13.0.6",
+    "glob": "14.0.9",
     "husky": "9.1.7",
     "jsqr": "1.4.0",
     "knip": "5.88.1",
     "neostandard": "0.13.0",
-    "prettier": "3.9.10",
+    "prettier": "3.10.3",
     "typescript": "5.8.3",
     "uuid": "14.0.3"
   },
   "overrides": {
     "@cucumber/cucumber": {
-      "glob": "11.1.0"
+      "glob": "^14.0.9",
+      "semver": "^7.8.6"
     },
     "@cucumber/messages": {
       "uuid": "^11.1.1"
